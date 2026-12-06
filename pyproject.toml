@@ -20,6 +20,9 @@ classifiers = [
     "Environment :: Console",
 ]
 
+[project.optional-dependencies]
+analysis = ["matplotlib"]   # sim/plots.py
+
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
