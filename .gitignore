@@ -220,3 +220,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Q-learning sweep: keep runs.csv, the delivered configuration's tables and the curves used by sim/plots.py
+results/sweep/tables/*
+!results/sweep/tables/a0.04_g0.9288_e0.054_m5_p131_k0_s*_best.npz
+results/sweep/logs/*
+!results/sweep/logs/a0.04_g0.9288_e0.054_m5_p131_k0_s*_curve.csv
+!results/sweep/logs/a0.1_g0.99_e0.05_m2_p100_k0_s*_curve.csv

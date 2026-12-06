@@ -1,0 +1,2 @@
+a0.04_g0.9288_e0.054_m5_p131_k0
+results/sweep\tables\a0.04_g0.9288_e0.054_m5_p131_k0_s2_best.npz
