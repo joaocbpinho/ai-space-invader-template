@@ -356,7 +356,14 @@ In 10-minute games the 10 best configurations are almost tied (13823 to 14472), 
 - **The horizon is short.** With about half a second of lookahead, the agent does not prepare the next dive or choose which alien to shoot first.
 - **5 trainings per finalist** show the spread but do not separate close configurations.
 - **The 60-minute score is capped by time** for most games: 235 of 250 end with the agent alive. How long it would last is not measured.
-- **The results are from the simulator.** The rules are the same in the live server, but there the agent and the server exchange messages in real time, and a delay can change a move.
+- **The results are from the simulator.** The rules are the same in the live server, but there the agent and the server exchange messages in real time, and a delay can change a move. So the same seed gives a similar game, not the same one. The delivered agent with seed 1000, after 60 s:
+
+  | | Score | Waves cleared | Lives lost |
+  |---|--:|--:|--:|
+  | Live server | 1350 | 6 | 0 |
+  | Simulator | 1470 | 6 | 0 |
+
+  The numbers of this report are exactly reproducible in the simulator, which runs the same `server/logic.py` with a fixed time step.
 
 ## Conclusion
 A table with 2304 numbers, trained for a few minutes on a CPU, plays Space Invaders far better than chance and scores **15 to 17% more than a careful scripted agent**. All 5 trainings beat that agent on average. It does so with an attacking strategy that we did not program: it goes to meet the divers and shoots them down.
@@ -437,3 +444,32 @@ Output: `x after 5 moves and 0 frames: 0.0` (the player starts at 5.0).
 **How to reproduce.** Let the agent lose its 3 lives and press Start in the viewer: the game stays over. Press Reset and then Start: it runs.
 
 **Possible fix.** Call `self.game.reset_game()` in `on_start_sim()` when the game is over.
+
+### 4. A diver that reaches the ground jumps back to the formation in one frame
+**Description.** When a diver reaches the ground, the game only marks it as no longer diving and leaves it where it is. On the next frame it is drawn again at its place in the formation, about 9 cells away. In the viewer it disappears at the bottom and reappears at the top. The rules do not say that the alien survives or returns. An agent that estimates speeds from two frames gets a wrong value at that moment. Our heuristic agent has to ignore such jumps (`velocity()` in `agents/heuristic_agent.py`).
+
+**How to reproduce.**
+```python
+from sim.env import SpaceInvadersEnv
+from agents.heuristic_agent import HeuristicPolicy
+
+env, policy = SpaceInvadersEnv(), HeuristicPolicy()
+state = env.reset(1)
+while True:
+    state, done, _ = env.step(policy(state))
+    landed = [a for a in state["aliens"] if a["y"] <= 0.0 and not a["is_diving"]]
+    if landed:
+        a = landed[0]
+        print(f"frame {env.frames}: alien {a['index']} at the bottom, ({a['x']:.1f}, {a['y']:.2f})")
+        state, done, _ = env.step(None)
+        b = next(x for x in state["aliens"] if x["index"] == a["index"])
+        print(f"frame {env.frames}: alien {b['index']} back in the formation, ({b['x']:.1f}, {b['y']:.1f})")
+        break
+```
+Output:
+```
+frame 289: alien 9 at the bottom, (3.2, -0.03)
+frame 290: alien 9 back in the formation, (8.6, 8.5)
+```
+
+**Possible fix.** Let the alien leave through the bottom and fly back to its place from the top, or at least describe this behaviour in the rules.
