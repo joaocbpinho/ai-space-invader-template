@@ -7,7 +7,7 @@ from agents.base_agent import BaseAgent
 Action = Optional[dict[str, Any]]
 
 LOCK_Y = 3.0       # below this height a diver stops tracking the player 
-SAFE_MARGIN = 1.0  # a landing point closer than this to a column is unsafe
+SAFE_MARGIN = 1.01  # a landing point closer than this to a column is unsafe; above 1 so the next column always is
 
 LASER_START_Y = 1.0     
 LASER_STEP = 8.0 / 30   # the laser climbs 8 cells/s
@@ -80,7 +80,8 @@ class HeuristicPolicy:
     @staticmethod
     def danger(column: float, landings: list[float]) -> float:
         """Distance from a column to the closest landing point (inf if none)."""
-        return min((abs(lx - column) for lx in landings), default=float("inf"))
+        # Rounded: landings are whole columns up to float error, which must not decide a dodge.
+        return min((round(abs(lx - column), 6) for lx in landings), default=float("inf"))
 
     def __call__(self, state: dict[str, Any]) -> Action:
         if state.get("game_over"):
