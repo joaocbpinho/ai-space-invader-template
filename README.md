@@ -104,6 +104,7 @@ The project structure:
 | | | |
 | 139425| Gonçalo Correia | gon.correia19@ua.pt |
 | 114947| Guilherme Gabino| guilherme.gabino@ua.pt|
+|113602 | João Pinho | joaocbpinho@ua.pt
 
 - Group number:
 - Course and academic year: Fundamentos de Aprendizagem Automática (41010), Universidade de Aveiro, 2026/2027
