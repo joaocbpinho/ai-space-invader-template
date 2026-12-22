@@ -25,7 +25,7 @@ Documentation: <https://detiuaveiro.github.io/ai-space-invader-template/>
 ## Setup & Running the Game
 
 ### 1. Prerequisites
-- Python 3.11+ installed on your host.
+- Python 3.10+ installed on your host.
 
 ### 2. Create and Activate Virtual Environment
 Create a virtual environment (`venv`) to isolate dependencies:
@@ -102,7 +102,7 @@ The project structure:
 | Number | Name | E-mail |
 |---|---|---|
 | | | |
-| | | |
+| 139425| Gonçalo Correia | gon.correia19@ua.pt |
 | 114947| Guilherme Gabino| guilherme.gabino@ua.pt|
 
 - Group number:
@@ -121,7 +121,7 @@ The project structure:
 
 **Why this topic.** Nobody can label the right action for each frame, but the game gives a score, and an action (a shot, a step under a diver) only pays off several frames later. That is a reinforcement learning problem (Class 13). The game is also fast to simulate and fully controlled by a seed, so agents can be compared on thousands of identical games.
 
-**What makes it hard.** The difficulty grows with the score and the wave: dives go from 8 to 14 cells/s and from one every 3 s to one every second. An agent that plays well reaches the maximum around wave 4 and spends almost the whole game there. A dive then lasts less than 0.7 s, about 20 decisions.
+**What makes it hard.** The difficulty grows with the score and the wave: dives go from 8 to 14 cells/s and from one every 3 s to one every second. An agent that plays well reaches the maximum difficulty around wave 4 and spends almost the whole game there. A dive then lasts less than 0.7 s, about 20 decisions.
 
 ## Agent Architecture
 
@@ -147,11 +147,13 @@ flowchart LR
 |---|:-:|---|---|
 | `dx_diver` | 8 | Columns between the nearest diver and the player, rounded and clipped to -3..3, or "no diver" | Says whether to dodge, aim or do neither. Beyond 3 columns the exact distance does not change the decision |
 | `y_diver` | 3 | Height of that diver: far (y > 3), medium (1.5 to 3), near (up to 1.5) | y = 3 is where the diver stops following the player. Below 1.5 there is almost no time to react |
-| `other_side` | 4 | Side of the other divers: none, left, right, both | Avoids dodging one diver into another |
+| `other_side` | 4 | Side of the other divers: none, left, right, both | Avoids dodging one diver into another (in practice always "none", see below) |
 | `dx_target` | 3 | Closest alien in formation: to the left, above (within 0.5), to the right | Where to go when nothing threatens |
 | `can_shoot` | 2 | Whether a shot is ready | Decides between aiming and shooting |
 
 The table has 8 x 3 x 4 x 3 x 2 = 576 states and 4 actions, 2304 values.
+
+**Only 132 of these states can occur.** We designed `other_side` from the game rules, which allow up to 3 divers at the same time. Only later, when we looked for problems in the template, did we find that there is never more than one diver ([Issue 1](#1-there-is-never-more-than-one-diver-although-the-rules-allow-up-to-3)). So `other_side` is always "none". We kept the feature so that the delivered table and all the results stay exactly as they were trained. It costs nothing: a state that never occurs is never visited and keeps its initial zeros. The reachable states are 7 x 3 x 3 x 2 = 126 with a diver, plus 3 x 2 = 6 without one. The delivered table has values in exactly these 132 states.
 
 ### 3. Decision Making
 - **Algorithm:** Q-learning. After each frame, the value of the action just taken moves towards the reward plus the best value of the next state:
@@ -162,7 +164,7 @@ The table has 8 x 3 x 4 x 3 x 2 = 576 states and 4 actions, 2304 values.
 
   At game over there is no future and the target is `r` alone. A game cut by the time limit is not a death, so its future still counts.
 - **Reward:** the change of the game score, minus a penalty for each life lost. The score alone punishes death too little: right after a checkpoint, dying costs no points at all.
-- **Priorities when goals conflict (dodge, shoot, reposition):** not written anywhere. Every action of a state has a value in the same unit (expected future reward), and the highest one wins. Figure 2 shows the priorities that resulted.
+- **Priorities when goals conflict (dodge, shoot, reposition):** none are programmed. Every action of a state has a value in the same unit (expected future reward), and the highest one wins. Figure 2 shows the priorities that resulted.
 
 ### 4. Actions
 - The agent takes the action with the highest Q in the current state, and ties are broken at random with a fixed seed.
@@ -170,7 +172,7 @@ The table has 8 x 3 x 4 x 3 x 2 = 576 states and 4 actions, 2304 values.
 
 ![Greedy action of the delivered table](figures/policy_map.png)
 
-**Figure 2. What the agent learned.** Best action for each position of the nearest diver, when a formation alien is above the player. Left: a shot is ready. Right: the shot is in cooldown.
+**Figure 2. What the agent learned.** Best action for each position of the nearest diver, when a formation alien is above the player. Left: a shot is ready. Right: the shot is in cooldown. In the figure, `fire` is the `shoot` action.
 
 The table reads as a sensible strategy that nobody programmed:
 - **Aligned with the diver (dx = 0) and with a shot ready, it shoots**, at any height.
@@ -276,7 +278,7 @@ There is no other preprocessing: the features have fixed bins, taken from the ru
 
 **Figure 4. Test scores.** One dot per game, 250 per agent. The black diamonds are the means of each of the 5 trainings. The random agent is at the bottom of both plots.
 
-- **Q-learning has the highest score.** On the same seeds, the delivered agent beats the heuristic by 2046 ± 61 points in 10 minutes (17%, 95% confidence interval of the mean) and wins on 249 of the 250 seeds. In 60 minutes it wins by 10422 ± 1173 points (15%) and on 240 seeds.
+- **Q-learning has the highest score.** On the same seeds, the delivered agent beats the heuristic by 2046 ± 61 points in 10 minutes (± is the 95% confidence interval of the mean difference; 17%) and wins on 249 of the 250 seeds. In 60 minutes it wins by 10422 ± 1173 points (15%) and on 240 seeds.
 - **It is not luck of one training.** The worst of the 5 trainings also beats the heuristic on average: 12792 against 11894 in 10 minutes, and 76803 against 71295 in 60.
 - **The heuristic is safer.** It did not lose a single life in 500 games. The delivered agent lost all three in 15 of the 250 long games. Those games are the low dots on the right of Figure 4, and they explain why its standard deviation is about 12 times larger.
 
@@ -294,7 +296,7 @@ The learned agent goes to meet the diver. The heuristic saves the shot until it 
 
 **Figure 5. The cost of attacking.** Direction reversals per minute, mean ± std over the 20 validation games. With a diver in the air, Q-learning reverses 804 times per minute and the heuristic 49.
 
-This is visible in the viewer: the agent trembles under the diver. The state only has the rounded distance to the diver, so one step takes it from "diver on the left" to "diver on the right" and the best action flips. With no diver in the air the two agents move alike (67 and 58).
+This is visible in the viewer: the agent trembles under the diver. The state only has the rounded distance to the diver, so one step changes `dx_diver` to the next value and the best action can flip. In Figure 2, for example, with the diver far and the shot in cooldown, the agent steps WEST at dx = 0, which gives dx = 1, where it steps EAST, back to dx = 0. With no diver in the air the two agents move alike (67 and 58).
 
 ### Where it fails
 In the 250 long games the delivered agent lost 196 lives. 109 games had no loss, 101 lost one life, 25 lost two and 15 lost all three. We replayed the 141 games with losses and described each dive at the moment its target is fixed (y = 3):
@@ -337,7 +339,7 @@ The best checkpoint wins in 156 of the 210 trainings. On average it scores 12823
 **Figure 8. Sensitivity.** One hyper-parameter changed at a time from the base configuration, with and without the mask of invalid actions. Top: validation score. Bottom: lives lost per game. Mean ± std of 3 trainings.
 
 - **α matters most.** Without the mask, the score falls from 13632 with α = 0.05 to 8743 with α = 0.3. Large steps chase the noise of the last games.
-- **Decaying α shows no clear benefit**, although the theory asks for it to converge. From α = 0.1 it did not improve the score, and with the mask it made the trainings much less stable. In the random search, 5 of the 10 best configurations decay α and 5 do not.
+- **Decaying α shows no clear benefit**, although the theory asks for it to converge. From α = 0.1 it did not improve the score, and with the mask it made the trainings much less stable. Among the 10 finalists (the best configurations of both phases), 5 decay α and 5 do not.
 - **The life penalty buys safety, not points.** Without the mask, going from 0 to 300 cuts the lives lost from 1.42 to 0.13 per game, and the score barely changes.
 - **γ, the final ε, the length of the training games and the mask** make differences that are mostly inside the spread of 3 trainings, so we draw no conclusion from them alone.
 
@@ -368,7 +370,7 @@ What we would do next, in this order:
 4. **Compare with a DQN** on the raw positions, with the same budget and the same test seeds, to measure what the discretization costs.
 
 ## Reproducibility
-All generators have fixed seeds, and the same seed gives the same game. Retraining the winning configuration with its 5 seeds gives exactly the same tables. The environment used to check the results was Linux, Python 3.14.4, numpy 2.5.5, ai-game-framework 1.3.1 and matplotlib 3.11.2.
+All generators have fixed seeds, and the same seed gives the same game. Retraining the winning configuration with its 5 seeds gives exactly the same tables. The environment used to check the results was Linux, Python 3.14.4, numpy 2.5.5, ai-game-framework 1.3.1 and matplotlib 3.11.2. Retraining the delivered table on Windows with Python 3.14.7 also gives the same table, bit for bit.
 
 Run everything from the root of the repository, in the virtual environment of the setup:
 
